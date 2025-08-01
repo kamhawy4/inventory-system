@@ -1,138 +1,116 @@
 # Inventory API (Laravel 11) - Interview Task
 
 ## 🔧 Tech Stack
-
-* Laravel 11 (latest)
-* PHP 8.2+
-* Laravel Sanctum for API Authentication
-* Laravel Eloquent + Service & Repository Pattern
-* Laravel Cache (supports Redis, file, etc.)
-* Laravel API Resources
-* Queue & Events
-* PHPUnit (testing)
+- Laravel 11 (latest)
+- PHP 8.2+
+- Laravel Sanctum for API Authentication
+- Laravel Eloquent + Service & Repository Pattern
+- Laravel Cache (supports Redis, file, etc.)
+- Laravel API Resources
+- Queue & Events
+- PHPUnit (testing)
 
 ---
 
 ## ⚡ Project Objective
-
-بناء RESTful API بسيط لإدارة المخزون بين عدة مخازن (Warehouses) مع خاصية نقل المخزون (Stock Transfers)، والتحقق من الكمية، والتنبيه عند الانخفاض.
+Build a RESTful API for managing inventory across multiple warehouses, including stock transfers, quantity tracking, and low stock alerts.
 
 ---
 
 ## 🔀 Architecture
 
 ### Clean Code Structure with:
-
-* `Repositories` (تتعامل مع البيانات)
-* `Services` (تحوي اللوجيك)
-* `Interfaces` (لفصل التنفيذ)
-* `Controllers` (API layer فقط)
-* `Resources` (لإخراج JSON نظيف)
+- `Repositories`: Handle database operations
+- `Services`: Contain business logic
+- `Interfaces`: Abstraction for implementation separation
+- `Controllers`: Handle API requests only
+- `Resources`: Format consistent JSON responses
 
 ---
 
 ## 💡 Features Implemented
 
 ### ✅ Warehouses:
-
-* Create warehouse
-* List warehouses
+- Create warehouse
+- List all warehouses
 
 ### ✅ Inventory Items:
-
-* Create item (name, sku, price)
-* List + Search with filters (name, price range)
+- Create item with name, SKU, price
+- List & search items (filter by name and price range)
 
 ### ✅ Stock Management:
-
-* Add or update quantity in specific warehouse
-* Get inventory of a specific warehouse (with Laravel Cache)
-* `warehouse_id` يتم حفظه فعليًا وربطه بالمنتج، ويظهر في الـ API response
+- Add or update quantity in a specific warehouse
+- Get inventory of a specific warehouse (cached)
+- `warehouse_id` is stored and returned in all relevant API responses
 
 ### ✅ Stock Transfer:
-
-* Transfer quantity between warehouses
-* Validate quantity available
-* Save log in `stock_transfers`
-* Trigger event if quantity becomes low
+- Transfer inventory between warehouses
+- Validate available quantity
+- Save stock movement logs
+- Dispatch event if remaining quantity is low
 
 ### ✅ Event: `LowStockDetected`
-
-* Fired when stock drops below threshold (10)
-* Listener logs the alert (can be extended to mail/SMS)
+- Fired when stock drops below threshold (10 units)
+- Currently logs the alert (can be extended to mail/SMS)
 
 ### ✅ Caching:
-
-* Uses `Cache::remember()` to cache inventory per warehouse
-* Invalidates cache on update/transfer
-* Works with any driver (Redis, file, etc.)
+- Uses `Cache::remember()` to cache warehouse inventory (5 minutes)
+- Automatically invalidates cache on stock changes
+- Compatible with Redis, file, etc.
 
 ### ✅ Authentication:
-
-* Laravel Sanctum with token-based auth
-* Protected endpoints via `auth:sanctum`
+- Token-based auth with Laravel Sanctum
+- All routes protected via `auth:sanctum` middleware
 
 ### ✅ Testing:
-
-* Unit Test: prevent over-transfer
-* Feature Test: successful stock transfer
-* Event Test: `LowStockDetected` gets dispatched
+- Unit Test: Prevent transferring more than available quantity
+- Feature Test: Valid stock transfer
+- Event Test: Dispatches `LowStockDetected` correctly
 
 ---
 
 ## 👁‍🗨 API Endpoints Summary
 
 ### Auth
-
-* `POST /api/v1/login`
-* `POST /api/v1/logout`
+- `POST /api/v1/login`
+- `POST /api/v1/logout`
 
 ### Warehouses
-
-* `GET /api/v1/warehouses`
-* `POST /api/v1/warehouses`
+- `GET /api/v1/warehouses`
+- `POST /api/v1/warehouses`
 
 ### Inventory Items
-
-* `GET /api/v1/inventory-items?name=usb&price_min=10&price_max=100`
-* `POST /api/v1/inventory-items`
+- `GET /api/v1/inventory-items?name=usb&price_min=10&price_max=100`
+- `POST /api/v1/inventory-items`
 
 ### Stock
-
-* `GET /api/v1/warehouses/{id}/inventory`
-* `POST /api/v1/warehouses/{id}/inventory`
-* ✔️ Returns: `warehouse_id`, `item_id`, `item_name`, `quantity`
+- `GET /api/v1/warehouses/{id}/inventory`
+- `POST /api/v1/warehouses/{id}/inventory`
+- ✔️ Returns: `warehouse_id`, `item_id`, `item_name`, `quantity`
 
 ### Stock Transfers
-
-* `POST /api/v1/stock-transfers`
+- `POST /api/v1/stock-transfers`
 
 ---
 
 ## 🔧 How It Works
 
-### 1. Add Warehouses & Inventory Items
+### 1. Create Warehouses & Items
+- Each `InventoryItem` has a name, SKU, and price
+- Each `Warehouse` is created with a name
 
-* كل منتج (InventoryItem) بيكون ليه SKU وسعر
-* كل مخزن (Warehouse) ليه location
+### 2. Add Stock
+- Assign quantity of an item to a warehouse
+- `warehouse_id` is taken from the route (not request body)
 
-### 2. Add Stock to Warehouse
+### 3. Transfer Stock
+- Deducts quantity from source warehouse
+- Adds quantity to destination warehouse
+- If remaining stock is < 10 → fires an event
 
-* بتربط المنتج بالمخزن + الكمية (Stock)
-* `warehouse_id` بيتسجل تلقائيًا بناءً على المسار
-
-### 3. نقل المخزون
-
-* لما تنقل منتج من مخزن لآخر:
-
-    * بيتم خصم الكمية من المصدر
-    * وإضافتها للمستقبل
-    * لو الكمية فاضلة أقل من 10 => بيتم إطلاق الحدث
-
-### 4. الكاش
-
-* API `GET /warehouses/{id}/inventory` بترجع النتيجة من الكاش لمدة 5 دقايق
-* وأي تعديل في الكمية بيمسح الكاش تلقائيًا
+### 4. Inventory Caching
+- `GET /warehouses/{id}/inventory` is cached for 5 minutes
+- Cache is auto-cleared on any stock update or transfer
 
 ---
 
@@ -145,33 +123,12 @@ cp .env.example .env
 php artisan key:generate
 php artisan migrate
 
-# Create test user (email: admin@example.com, pass: password)
+# Create test user
 php artisan tinker
 >>> User::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => bcrypt('password')]);
 
-# Optional: run queue
+# Optional: run queue worker
 php artisan queue:work
 
 # Run tests
 php artisan test
-```
-
----
-
-## 📋 Postman Collection
-
-* ملف JSON مرفق: `InventoryAPI.postman_collection.json`
-* فيه كل الـ APIs مع login و token جاهز
-
----
-
-## 🚀 Ready for Production
-
-* الكود نظيف وقابل للتوسيع
-* يدعم Redis / Mail / Notifications بسهولة
-* مبني على مبادئ SOLID
-
----
-
-بالتوفيق في الانترويو ✨ ولو اتسألت "اشرحلي انت عملت إيه؟" → استخدم الكلام هنا بثقة 🚀
-# inventory-system
