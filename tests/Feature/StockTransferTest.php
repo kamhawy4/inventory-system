@@ -10,7 +10,6 @@ use Tests\TestCase;
 
 class StockTransferTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_transfer_fails_with_insufficient_stock(): void
     {

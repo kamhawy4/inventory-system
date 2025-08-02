@@ -24,7 +24,6 @@ class NotifyAdminOfLowStock  implements ShouldQueue
      */
     public function handle(LowStockDetected $event): void
     {
-        // ممكن ترسل بريد هنا، بس هنكتفي بكتابة Log
         Log::info('Low stock alert', [
             'warehouse_id' => $event->warehouseId,
             'item_id' => $event->itemId,

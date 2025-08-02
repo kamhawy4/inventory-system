@@ -19,16 +19,15 @@ class StockTransferService implements StockTransferServiceInterface
     public function transfer(int $fromWarehouseId, int $toWarehouseId, int $itemId, int $quantity)
     {
         return DB::transaction(function () use ($fromWarehouseId, $toWarehouseId, $itemId, $quantity) {
+
             $fromStock = $this->stockRepo->getItemStock($fromWarehouseId, $itemId);
 
             if (!$fromStock || $fromStock->quantity < $quantity) {
                 throw new \Exception("Insufficient stock in source warehouse.");
             }
 
-            // خصم الكمية من المصدر
             $fromStock->decrement('quantity', $quantity);
 
-            // إضافة للمستقبل
             $toStock = $this->stockRepo->getItemStock($toWarehouseId, $itemId);
 
             if ($toStock) {
@@ -43,7 +42,6 @@ class StockTransferService implements StockTransferServiceInterface
             $this->clearWarehouseInventoryCache($fromWarehouseId);
             $this->clearWarehouseInventoryCache($toWarehouseId);
 
-            // تخزين العملية
             $this->transferRepo->create([
                 'from_warehouse_id' => $fromWarehouseId,
                 'to_warehouse_id' => $toWarehouseId,
@@ -51,7 +49,6 @@ class StockTransferService implements StockTransferServiceInterface
                 'quantity' => $quantity,
             ]);
 
-            // إطلاق حدث لو الكمية أقل من حد معين
             if ($fromStock->quantity < 10) {
                 event(new LowStockDetected($fromWarehouseId, $itemId, $fromStock->quantity));
             }

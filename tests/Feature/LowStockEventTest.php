@@ -12,7 +12,6 @@ use Tests\TestCase;
 
 class LowStockEventTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_low_stock_event_is_triggered()
     {
